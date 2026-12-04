@@ -1,0 +1,25 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  align-content: center;
+  text-align: center;
+  color: #eee;
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #000;
+}
+
+.intro {
+  width: 720px;
+  margin: 0 auto;
+  font-size: 1.3rem;
+  line-height: 1.6;
+  text-align: left;
+  word-break: keep-all;
+}
+
+canvas {
+  display: block;
+  margin-top: 30px;
+  margin-left: auto;
+  margin-right: auto;
+}
