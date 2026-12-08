@@ -1,54 +1,58 @@
 class Particle {
-    constructor(position) {
-        this.position = position.copy();
-        this.velocity = createVector(random(-1, 1), random(-0.5, 0.5));
-        this.acceleration = createVector(0, 0);
+  constructor(position, mass = 1) {
+    this.position = position.copy();
+    this.position.x += random(-15, 15);
+    this.velocity = createVector(random(-0.4, 0.4), random(0, 0.6));
+    this.acceleration = createVector(0, 0);
+    this.mass = mass;
+    this.size = map(mass, 0.6, 2.0, 3, 6);
+    this.settled = false;
+  }
 
-        this.mass = random(0.7, 2.5);
-        this.size = map(this.mass, 0.7, 2.5, 3, 9);
-        this.lifespan = 255;
+  applyForce(force) {
+    if (this.settled) {
+      if (force.mag() > 0.12) {
+        this.settled = false;
+        this.acceleration.add(p5.Vector.div(force, this.mass));
+      }
+      return;
     }
+    this.acceleration.add(p5.Vector.div(force, this.mass));
+  }
 
-    applyForce(force) {
-        let f = p5.Vector.div(force, this.mass);
-        this.acceleration.add(f);
+  run() {
+    this.update();
+    this.display();
+  }
+
+  update() {
+    if (this.settled) return;
+
+    this.acceleration.add(createVector(random(-0.015, 0.015), random(-0.01, 0.01)));
+    this.velocity.add(this.acceleration);
+    this.velocity.mult(0.96);
+    this.velocity.limit(3);
+    this.position.add(this.velocity);
+    this.acceleration.mult(0);
+
+    if (this.position.x < 0) this.position.x = width;
+    if (this.position.x > width) this.position.x = 0;
+
+    let floorY = height - 24 - this.size * 0.5;
+    if (this.position.y >= floorY) {
+      this.position.y = floorY;
+      this.velocity.set(0, 0);
+      this.settled = true;
     }
+  }
 
-    repel(x, y) {
-        let direction = p5.Vector.sub(this.position, createVector(x, y));
-        let distance = direction.mag();
+  display() {
+    noStroke();
+    fill(this.settled ? color(200, 195, 185, 220) : color(235, 230, 220, 175));
+    ellipse(this.position.x, this.position.y, this.size, this.size);
+  }
 
-        if (distance > 0 && distance < 120) {
-            direction.normalize();
-            direction.mult(map(distance, 0, 120, 0.8, 0));
-            this.applyForce(direction);
-        }
-    }
-
-    update() {
-        this.velocity.add(this.acceleration);
-        this.velocity.limit(4);
-        this.position.add(this.velocity);
-
-        this.acceleration.mult(0);
-        this.lifespan -= 0.55;
-    }
-
-    display() {
-        noStroke();
-        fill(255, this.lifespan);
-        circle(this.position.x, this.position.y, this.size);
-    }
-
-    run() {
-        this.update();
-        this.display();
-    }
-
-    isDead() {
-        return this.lifespan <= 0 ||
-               this.position.y > height + 20 ||
-               this.position.x < -20 ||
-               this.position.x > width + 20;
-    }
+  isDead() {
+    return false;
+  }
 }

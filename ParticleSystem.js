@@ -1,32 +1,35 @@
 class ParticleSystem {
-    constructor(position) {
-        this.origin = position.copy();
-        this.particles = [];
-        this.maxParticles = 500;
+  constructor(position, maxParticles = 350) {
+    this.origin = position.copy();
+    this.particles = [];
+    this.maxParticles = maxParticles;
+  }
+
+  addParticle(count = 2) {
+    for (let i = 0; i < count; i++) {
+      if (this.particles.length < this.maxParticles) {
+        this.particles.push(new Particle(this.origin, random(0.6, 2.0)));
+      }
     }
+  }
 
-    addParticle() {
-        if (this.particles.length < this.maxParticles) {
-            this.particles.push(new Particle(this.origin));
-        }
+  applyForce(force) {
+    for (let p of this.particles) {
+      p.applyForce(force);
     }
+  }
 
-    run(gravity, wind) {
-        for (let i = this.particles.length - 1; i >= 0; i--) {
-            let p = this.particles[i];
+  clearParticles() {
+    this.particles = [];
+  }
 
-            p.applyForce(gravity);
-            p.applyForce(wind);
-
-            if (mouseIsPressed) {
-                p.repel(mouseX, mouseY);
-            }
-
-            p.run();
-
-            if (p.isDead()) {
-                this.particles.splice(i, 1);
-            }
-        }
+  run() {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      let p = this.particles[i];
+      p.run();
+      if (p.isDead()) {
+        this.particles.splice(i, 1);
+      }
     }
+  }
 }
