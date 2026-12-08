@@ -1,156 +1,123 @@
-let mode = "ATTRACT"; // "ATTRACT" | "REPEL"
-let strengthSlider, disturbanceSlider, trailSlider;
-let modeBtn, moveZoneBtn;
-let moveZone = true;
-
-let zone = {
-  x: 340,
-  y: 210,
-  r: 85,
-  vx: 0.9,
-  vy: 0.7
-};
-
-let needles = [];
+let systems = [];
+let gravity;
 
 function setup() {
   createCanvas(640, 420);
-  strokeCap(ROUND);
-
-  // DOM 컨트롤 생성
-  let uiBar = createDiv().style("margin-top", "8px").style("display", "flex").style("gap", "12px").style("flex-wrap", "wrap").style("align-items", "center").style("font-size", "12px").style("color", "#222");
-
-  modeBtn = createButton("모드: 끌기 (ATTRACT)");
-  modeBtn.parent(uiBar);
-  modeBtn.mousePressed(toggleMode);
-
-  moveZoneBtn = createButton("교란 영역: 이동 ON");
-  moveZoneBtn.parent(uiBar);
-  moveZoneBtn.mousePressed(() => {
-    moveZone = !moveZone;
-    moveZoneBtn.html(moveZone ? "교란 영역: 이동 ON" : "교란 영역: 고정 OFF");
-  });
-
-  strengthSlider = makeLabeledSlider(uiBar, "힘 세기", 0.2, 2.5, 1.2, 0.05);
-  disturbanceSlider = makeLabeledSlider(uiBar, "교란 강도", 0, 2.5, 1.1, 0.05);
-  trailSlider = makeLabeledSlider(uiBar, "잔상", 15, 255, 70, 5);
-
-  // 격자 바늘 초기화
-  for (let x = 28; x < width; x += 28) {
-    for (let y = 28; y < height; y += 28) {
-      needles.push({
-        x: x,
-        y: y,
-        angle: 0,
-        angVel: 0,
-        noiseSeed: random(1000)
-      });
-    }
-  }
-}
-
-function makeLabeledSlider(parent, labelText, minV, maxV, valV, stepV) {
-  let wrap = createSpan().parent(parent);
-  createSpan(labelText + " ").parent(wrap);
-  let s = createSlider(minV, maxV, valV, stepV).parent(wrap);
-  s.style("width", "85px");
-  return s;
-}
-
-function toggleMode() {
-  mode = mode === "ATTRACT" ? "REPEL" : "ATTRACT";
-  modeBtn.html(mode === "ATTRACT" ? "모드: 끌기 (ATTRACT)" : "모드: 밀기 (REPEL)");
+  gravity = createVector(0, 0.08);
+  systems.push(new ParticleSystem(width / 2, 110));
 }
 
 function draw() {
-  let trailAlpha = trailSlider.value();
-  let forceScale = strengthSlider.value();
-  let distScale = disturbanceSlider.value();
+  background(20, 24, 30, 65);
 
-  background(16, 20, 26, trailAlpha);
-
-  // 교란 영역 업데이트
-  if (moveZone) {
-    zone.x += zone.vx;
-    zone.y += zone.vy;
-    if (zone.x < zone.r + 20 || zone.x > width - zone.r - 20) zone.vx *= -1;
-    if (zone.y < zone.r + 20 || zone.y > height - zone.r - 20) zone.vy *= -1;
+  // 마우스 클릭 시 커서 위치에서 밀어내는 반발력 생성
+  let repeller = null;
+  if (mouseIsPressed) {
+    repeller = createVector(mouseX, mouseY);
   }
 
-  // 교란 영역 시각화
-  push();
-  noFill();
-  stroke(255, 180, 60, 140);
-  strokeWeight(1.5);
-  setLineDash([6, 6]);
-  circle(zone.x, zone.y, zone.r * 2);
-  fill(255, 180, 60, 18);
+  for (let sys of systems) {
+    sys.applyForce(gravity);
+    if (repeller) {
+      sys.applyRepeller(repeller, 140, 1.4);
+    }
+    sys.update();
+    sys.display();
+  }
+
+  if (repeller) {
+    noFill();
+    stroke(255, 110, 110, 150);
+    strokeWeight(1.5);
+    circle(repeller.x, repeller.y, 40);
+  }
+
+  fill(200);
   noStroke();
-  circle(zone.x, zone.y, zone.r * 2);
-  pop();
+  textSize(12);
+  text("마우스 누르기: 반발력(밀어내기) | 더블클릭: 새 시스템 추가", 14, height - 14);
+}
 
-  // 마우스 자석 위치 표시
-  noFill();
-  stroke(mode === "ATTRACT" ? color(110, 215, 255, 130) : color(255, 110, 130, 130));
-  strokeWeight(1.2);
-  circle(mouseX, mouseY, 26);
+function doubleClicked() {
+  systems.push(new ParticleSystem(mouseX, mouseY));
+}
 
-  // 바늘 갱신 및 그리기
-  let maxRadius = 260 * sqrt(forceScale);
+class Particle {
+  constructor(x, y, mass = 1) {
+    this.pos = createVector(x, y);
+    this.vel = p5.Vector.random2D().mult(random(0.5, 2));
+    this.acc = createVector(0, 0);
+    this.mass = mass;
+    this.lifespan = 255;
+  }
 
-  for (let n of needles) {
-    let dx = mouseX - n.x;
-    let dy = mouseY - n.y;
-    let targetAngle = atan2(dy, dx);
-    if (mode === "REPEL") targetAngle += PI;
+  applyForce(force) {
+    // F = m * a -> a = F / m
+    let f = p5.Vector.div(force, this.mass);
+    this.acc.add(f);
+  }
 
-    let dMouse = dist(mouseX, mouseY, n.x, n.y);
-    let influence = constrain(1 - dMouse / maxRadius, 0, 1);
+  update() {
+    this.vel.add(this.acc);
+    this.vel.limit(7);
+    this.pos.add(this.vel);
+    this.acc.mult(0); // 매 프레임 가속도 초기화
+    this.lifespan -= 1.5;
+  }
 
-    // 교란 영역 근처에서 방향 교란
-    let dZone = dist(zone.x, zone.y, n.x, n.y);
-    let zoneFactor = constrain(1 - dZone / (zone.r + 45), 0, 1) * distScale;
-    let jitter = (noise(n.noiseSeed, frameCount * 0.04) - 0.5) * PI * 1.4 * zoneFactor;
+  display() {
+    noStroke();
+    fill(130, 215, 255, max(this.lifespan, 0));
+    let r = sqrt(this.mass) * 8;
+    circle(this.pos.x, this.pos.y, r);
+  }
 
-    let desired = targetAngle + jitter;
-    let diff = atan2(sin(desired - n.angle), cos(desired - n.angle));
+  isDead() {
+    return this.lifespan <= 0;
+  }
+}
 
-    n.angVel += diff * (0.04 + influence * 0.14) * forceScale;
-    n.angVel *= 0.84;
-    n.angle += n.angVel;
+class ParticleSystem {
+  constructor(x, y) {
+    this.origin = createVector(x, y);
+    this.particles = [];
+  }
 
-    let len = lerp(7, 15, influence);
-    let col = lerpColor(
-      color(95, 120, 145, 190),
-      mode === "ATTRACT" ? color(120, 225, 255) : color(255, 125, 140),
-      influence
-    );
+  applyForce(force) {
+    for (let p of this.particles) {
+      p.applyForce(force);
+    }
+  }
 
-    if (zoneFactor > 0.15) {
-      col = lerpColor(col, color(255, 195, 70), min(zoneFactor, 1));
+  applyRepeller(repellerPos, radius, strength) {
+    for (let p of this.particles) {
+      let dir = p5.Vector.sub(p.pos, repellerPos);
+      let d = dir.mag();
+      if (d > 1 && d < radius) {
+        dir.normalize();
+        let forceMag = strength * (1 - d / radius);
+        dir.mult(forceMag);
+        p.applyForce(dir);
+      }
+    }
+  }
+
+  update() {
+    if (this.particles.length < 70 && frameCount % 2 === 0) {
+      this.particles.push(new Particle(this.origin.x, this.origin.y, random(0.7, 2.2)));
     }
 
-    push();
-    translate(n.x, n.y);
-    rotate(n.angle);
-    stroke(col);
-    strokeWeight(lerp(1.4, 2.6, influence));
-    line(-len, 0, len, 0);
-
-    // 바늘 끝점
-    fill(255, 220);
-    noStroke();
-    circle(len, 0, 2.6);
-    pop();
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      this.particles[i].update();
+      if (this.particles[i].isDead()) {
+        this.particles.splice(i, 1);
+      }
+    }
   }
-}
 
-function keyPressed() {
-  if (key === 'm' || key === 'M') {
-    toggleMode();
+  display() {
+    for (let p of this.particles) {
+      p.display();
+    }
   }
-}
-
-function setLineDash(list) {
-  drawingContext.setLineDash(list);
 }
