@@ -12,7 +12,7 @@ const INTERESTS = ["cats", "food", "travel", "music", "news", "shopping", "games
 
 const MAX_WRAP = 320; // 이만큼 감기면 완전히 포획
 const CAPTURE_LEVEL = 0.4; // 거미줄이 이만큼 데이터가 되면 포획
-const LOOSEN_WHEN_STILL = true; // 가만히 있으면 고치가 풀릴지
+const LOOSEN_WHEN_STILL = false; // 가만히 있으면 고치가 풀릴지
 
 let web;
 let spider;
@@ -22,6 +22,7 @@ let logs = [];
 let windOn = false;
 let emitBudget = 0;
 let lastWrapped = 0;
+let escapes = 0; // 탈출한 횟수
 
 function setup() {
   createCanvas(720, 600);
@@ -37,6 +38,7 @@ function resetScene() {
   spider = new Spider(width / 2, height / 2 - 10);
   logs = [];
   lastWrapped = 0;
+  escapes = 0;
   addLog("session.start() // welcome, you are free");
 }
 
@@ -64,10 +66,26 @@ function draw() {
   web.update();
   spider.update(web, target);
 
-  if (spider.state === "walking" && watched > CAPTURE_LEVEL) {
+  // 포획: 거미줄이 충분히 데이터가 되면
+  if (spider.state === "walking" && spider.cooldown <= 0 && watched > CAPTURE_LEVEL) {
     spider.capture(web);
     sound.capture();
-    addLog("capture(user) // freedom was a feature");
+    addLog(escapes === 0 ? "capture(user) // freedom was a feature" : `capture(user) // welcome back (${escapes})`);
+  }
+
+  // 탈출: 발버둥쳐서 게이지가 차면 실을 끊고 빠져나옴
+  if (spider.state === "caught" && spider.escapeMeter >= 1) {
+    for (let n of web.nearestNodes(spider.position, 8, 80, spider.body)) {
+      n.velocity.add(p5.Vector.random2D().mult(5)); // 끊어지는 충격
+    }
+    spider.release(web);
+    data.releaseAll();
+    sound.escape();
+    escapes++;
+    // 기록은 다 지워지지 않는다 → 탈출할수록 다시 잡히는 속도가 빨라짐
+    let keep = min(0.9, 0.5 + escapes * 0.1);
+    for (let s of web.springs) s.data *= keep;
+    addLog("user.logout() // see you soon");
   }
 
   if (spider.state === "caught") {
@@ -81,7 +99,8 @@ function draw() {
   writeLogs();
 
   // --- 소리 ---
-  sound.update(watched, spider.struggleLevel);
+  sound.update(watched);
+  sound.struggle(spider.struggleLevel);
   if (spider.stepped) sound.typeTick();
   if (spider.wrapped > lastWrapped) sound.dataBlip();
   lastWrapped = spider.wrapped;
@@ -90,7 +109,7 @@ function draw() {
   textSize(10);
   web.display();
   drawWatcher(watched);
-  spider.display();
+  spider.display(watched);
   data.run(spider);
   drawTracker(watched);
   drawLogs();
@@ -151,7 +170,7 @@ function addLog(msg) {
   if (logs.length > 7) logs.shift();
 }
 
-// 거미의 행동과 취향이 로그로 쌓인다
+// 거미의 행동이 로그로 쌓인다
 function writeLogs() {
   if (frameCount % 25 !== 0) return;
   let p = spider.position;
@@ -188,16 +207,24 @@ function drawHUD(watched) {
   textAlign(LEFT, TOP);
   textSize(11);
   fill(110, 230, 170, 160);
-  text(`> freedom ${floor(spider.freedom() * 100)}%   watched ${floor(watched * 100)}%   wrapped ${spider.wrapped}`, 12, 12);
+  text(
+    `> freedom ${floor(spider.freedom() * 100)}%   watched ${floor(watched * 100)}%   wrapped ${spider.wrapped}   escaped ${escapes}`,
+    12,
+    12
+  );
+  if (spider.state === "caught") {
+    let bar = floor(spider.escapeMeter * 20);
+    text(`> escape [${"#".repeat(bar)}${"-".repeat(20 - bar)}]  hold mouse to struggle`, 12, 28);
+  }
   if (!sound.started) {
     fill(225, 215, 200, 120);
-    text("click to enable sound", 12, 30);
+    text("click to enable sound", 12, 44);
   }
   textAlign(CENTER, CENTER);
   if (spider.state === "caught" && spider.freedom() < 0.08) {
     textSize(13);
     fill(190, 255, 215, 200);
-    text("// user.status = 'retained';", width / 2, 40);
+    text("// user.status = 'retained';", width / 2, 70);
   }
 }
 

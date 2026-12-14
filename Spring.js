@@ -1,5 +1,6 @@
 // 두 마디를 잇는 거미줄 한 가닥 = 훅의 법칙(F = -k·x) 스프링.
-// data: 0이면 하얀 실크 실, 1이면 코드로 된 데이터 실.
+// 실은 선이 아니라 '실을 따라 흐르는 코드'로 그려진다.
+// data: 0이면 흐릿하게(보이지 않는 거미줄), 1이면 밝고 빠르게(감시·기록된 실).
 class Spring {
   constructor(a, b, k = 0.18, restScale = 0.92, code = CODE, data = 0) {
     this.a = a;
@@ -9,10 +10,11 @@ class Spring {
     this.rest = d * restScale; // 1보다 작게 → 팽팽한 실
     this.lastStretch = d - this.rest;
     this.energy = 0; // 진동 정도 (0~1) → 밝기
-    this.data = data; // 얼마나 데이터로 바뀌었는지 (0~1)
+    this.data = data; // 얼마나 데이터가 되었는지 (0~1)
     this.code = code;
     this.offset = floor(random(code.length));
-    this.flow = random() < 0.5 ? -1 : 1; // 데이터가 흐르는 방향
+    this.flow = random() < 0.5 ? -1 : 1; // 코드가 흐르는 방향
+    this.phase = random(10); // 흐름 위치
   }
 
   update() {
@@ -28,30 +30,29 @@ class Spring {
     let shake = abs(stretch - this.lastStretch);
     this.energy = max(this.energy * 0.94, constrain(shake * 0.6, 0, 1));
     this.lastStretch = stretch;
+
+    // 데이터가 될수록, 흔들릴수록 코드가 빨리 흐름
+    this.phase += 0.03 + this.data * 0.12 + this.energy * 0.6;
   }
 
   display() {
     let a = this.a.position;
     let b = this.b.position;
     let d = p5.Vector.dist(a, b);
-    let t = this.data;
-
-    // 실 색: 실크(흰색) → 데이터(초록)
-    stroke(lerp(225, 90, t), lerp(215, 210, t), lerp(200, 160, t), 45 * (1 - t) + 18 * t + this.energy * 80);
-    strokeWeight(1);
-    line(a.x, a.y, b.x, b.y);
-
-    // 데이터가 된 만큼 코드 글자가 드러남
-    if (t < 0.03) return;
-    let n = floor(d / 10);
+    let n = floor(d / 11);
     if (n < 1) return;
+
     noStroke();
-    fill(110, 230, 170, (55 + this.energy * 200) * t);
-    let shift = floor(frameCount * (0.08 + this.energy * 0.8)) * this.flow;
+    fill(110, 230, 170, 28 + this.data * 150 + this.energy * 150);
+
+    // 글자들이 실을 따라 미끄러지듯 이동 (글자도 함께 따라감)
+    let base = floor(this.phase);
+    let frac = this.phase - base;
     let len = this.code.length;
     for (let i = 0; i < n; i++) {
-      let u = (i + 0.5) / n;
-      let idx = (((this.offset + i + shift) % len) + len) % len;
+      let u = (i + frac) / n;
+      if (this.flow < 0) u = 1 - u;
+      let idx = (((this.offset + i - base) % len) + len) % len;
       text(this.code[idx], lerp(a.x, b.x, u), lerp(a.y, b.y, u));
     }
   }
