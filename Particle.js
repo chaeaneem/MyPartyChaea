@@ -24,7 +24,7 @@ class Particle {
     if (this.stuck || this.released) return;
     let dir = p5.Vector.sub(spider.position, this.position);
     let d = constrain(dir.mag(), 10, 200);
-    let pull = dir.copy().setMag(constrain(500 / (d * d), 0.04, 0.5));
+    let pull = dir.copy().setMag(constrain(500 / (d * d), 0.09, 0.5));
     let swirl = createVector(-dir.y, dir.x).setMag(0.1 * this.spin);
     this.applyForce(pull.add(swirl));
 

@@ -1,7 +1,7 @@
 // 두 마디를 잇는 거미줄 한 가닥 = 훅의 법칙(F = -k·x) 스프링.
-// 실 자체는 선이 아니라 '코드 글자'로 그려진다.
+// data: 0이면 하얀 실크 실, 1이면 코드로 된 데이터 실.
 class Spring {
-  constructor(a, b, k = 0.18, restScale = 0.92, code = CODE) {
+  constructor(a, b, k = 0.18, restScale = 0.92, code = CODE, data = 0) {
     this.a = a;
     this.b = b;
     this.k = k;
@@ -9,6 +9,7 @@ class Spring {
     this.rest = d * restScale; // 1보다 작게 → 팽팽한 실
     this.lastStretch = d - this.rest;
     this.energy = 0; // 진동 정도 (0~1) → 밝기
+    this.data = data; // 얼마나 데이터로 바뀌었는지 (0~1)
     this.code = code;
     this.offset = floor(random(code.length));
     this.flow = random() < 0.5 ? -1 : 1; // 데이터가 흐르는 방향
@@ -33,22 +34,25 @@ class Spring {
     let a = this.a.position;
     let b = this.b.position;
     let d = p5.Vector.dist(a, b);
+    let t = this.data;
 
-    stroke(90, 210, 160, 18 + this.energy * 80);
+    // 실 색: 실크(흰색) → 데이터(초록)
+    stroke(lerp(225, 90, t), lerp(215, 210, t), lerp(200, 160, t), 45 * (1 - t) + 18 * t + this.energy * 80);
     strokeWeight(1);
     line(a.x, a.y, b.x, b.y);
 
-    // 실을 따라 글자 배치. 진동할수록 밝고 빠르게 흐름
+    // 데이터가 된 만큼 코드 글자가 드러남
+    if (t < 0.03) return;
     let n = floor(d / 10);
     if (n < 1) return;
     noStroke();
-    fill(110, 230, 170, 55 + this.energy * 200);
+    fill(110, 230, 170, (55 + this.energy * 200) * t);
     let shift = floor(frameCount * (0.08 + this.energy * 0.8)) * this.flow;
     let len = this.code.length;
     for (let i = 0; i < n; i++) {
-      let t = (i + 0.5) / n;
+      let u = (i + 0.5) / n;
       let idx = (((this.offset + i + shift) % len) + len) % len;
-      text(this.code[idx], lerp(a.x, b.x, t), lerp(a.y, b.y, t));
+      text(this.code[idx], lerp(a.x, b.x, u), lerp(a.y, b.y, u));
     }
   }
 }

@@ -1,5 +1,6 @@
-// Caught in the Feed (가제)
-// 누르고 있으면(=반응할수록) 발버둥치고, 발버둥칠수록 데이터가 몰려와 감긴다.
+// 알고리즘의 거미줄 (The Algorithmic Web) — 선택의 착각과 데이터 포획
+// 우리는 인터넷과 알고리즘을 자유롭게 탐색한다고 믿지만,
+// 사실은 보이지 않는 데이터 거미줄 위를 걸으며 취향과 행동을 포획당하고 있다.
 
 const CODE =
   "if(user.idle){feed.push(next)} while(true){scroll();like++;} " +
@@ -7,43 +8,52 @@ const CODE =
   "01001110 11010010 #forYou autoplay=true; retain(user); ";
 const BIND_CODE = "retain(user);hold();stay();";
 const TOKENS = ["0", "1", "like", "#", "++", "{}", "feed", "next", "▶", "♥", "→", "for", "you", "∞"];
+const INTERESTS = ["cats", "food", "travel", "music", "news", "shopping", "games", "beauty"];
 
-const MAX_WRAP = 320;           // 이만큼 감기면 완전히 포획
+const MAX_WRAP = 320; // 이만큼 감기면 완전히 포획
+const CAPTURE_LEVEL = 0.4; // 거미줄이 이만큼 데이터가 되면 포획
 const LOOSEN_WHEN_STILL = true; // 가만히 있으면 고치가 풀릴지
 
 let web;
 let spider;
 let data;
+let sound;
+let logs = [];
 let windOn = false;
 let emitBudget = 0;
+let lastWrapped = 0;
 
 function setup() {
   createCanvas(720, 600);
   textFont("monospace");
   textAlign(CENTER, CENTER);
+  sound = new DataSound();
   resetScene();
 }
 
 function resetScene() {
   web = new Web(width / 2, height / 2 - 10, 260, 14, 10);
-  data = new ParticleSystem(700);
-  spider = null;
-  dropSpider(width / 2 + random(-60, 60));
-}
-
-function dropSpider(x) {
-  if (spider) web.detach(spider.body);
-  spider = new Spider(constrain(x, 140, width - 140), -20);
+  data = new ParticleSystem(550);
+  spider = new Spider(width / 2, height / 2 - 10);
+  logs = [];
+  lastWrapped = 0;
+  addLog("session.start() // welcome, you are free");
 }
 
 function draw() {
   background(10, 12, 14);
+  let watched = web.dataLevel();
+  let choice = createVector(constrain(mouseX, 0, width), constrain(mouseY, 0, height));
+  // 선택의 착각: 내가 고른 방향(마우스)이 감시가 커질수록 알고리즘(중심의 눈) 쪽으로 휜다
+  let target = p5.Vector.lerp(choice, web.center.position, watched * 0.9);
 
   // --- 힘 ---
-  if (mouseIsPressed) spider.struggle();               // 반응 = 발버둥
-  else web.pluck(mouseX, mouseY, pmouseX, pmouseY);    // 실 튕기기
-
-  web.applyForce(createVector(0, 0.02)); // 약한 중력 → 살짝 처짐
+  if (spider.state === "caught") {
+    if (mouseIsPressed) spider.struggle(); // 반응 = 발버둥
+    else web.pluck(mouseX, mouseY, pmouseX, pmouseY);
+  }
+  web.applyForce(createVector(0, 0.02)); // 약한 중력
+  web.grow(0.00012); // 가만히 있어도 알고리즘은 자란다
   if (windOn) {
     let w = createVector(map(noise(frameCount * 0.01), 0, 1, -0.15, 0.15), 0);
     web.applyForce(w);
@@ -52,53 +62,156 @@ function draw() {
 
   // --- 업데이트 ---
   web.update();
-  spider.update(web);
+  spider.update(web, target);
 
-  // 데이터 방출: 평소엔 조금, 발버둥칠수록 많이
+  if (spider.state === "walking" && watched > CAPTURE_LEVEL) {
+    spider.capture(web);
+    sound.capture();
+    addLog("capture(user) // freedom was a feature");
+  }
+
   if (spider.state === "caught") {
-    emitBudget += 0.25 + spider.struggleLevel * 5;
+    emitBudget += 0.25 + spider.struggleLevel * 3;
     while (emitBudget >= 1) {
-      data.addParticle(web.randomPointNear(spider.position, 220), random(TOKENS));
+      data.addParticle(web.randomPointNear(spider.position, 150), random(TOKENS));
       emitBudget--;
     }
   }
 
+  writeLogs();
+
+  // --- 소리 ---
+  sound.update(watched, spider.struggleLevel);
+  if (spider.stepped) sound.typeTick();
+  if (spider.wrapped > lastWrapped) sound.dataBlip();
+  lastWrapped = spider.wrapped;
+
   // --- 그리기 ---
   textSize(10);
   web.display();
+  drawWatcher(watched);
   spider.display();
   data.run(spider);
-  drawHUD();
+  drawTracker(watched);
+  drawLogs();
+  drawHUD(watched);
 }
 
-function drawHUD() {
+// 거미줄 중심의 눈: 감시가 커질수록 또렷해지고 거미를 따라본다
+function drawWatcher(watched) {
+  if (watched < 0.05) return;
+  let c = web.center.position;
+  let a = constrain(map(watched, 0.05, CAPTURE_LEVEL, 0, 255), 0, 255);
+  let w = 30 + watched * 40;
+  let h = w * 0.45;
+  push();
+  translate(c.x, c.y);
+  noFill();
+  stroke(110, 230, 170, a);
+  strokeWeight(1.2);
+  bezier(-w / 2, 0, -w / 4, -h, w / 4, -h, w / 2, 0);
+  bezier(-w / 2, 0, -w / 4, h, w / 4, h, w / 2, 0);
+  let look = p5.Vector.sub(spider.position, c);
+  look.setMag(min(look.mag() * 0.1, w * 0.2));
+  noStroke();
+  fill(110, 230, 170, a);
+  ellipse(look.x, look.y, h * 0.8, h * 0.8);
+  fill(10, 12, 14, a);
+  ellipse(look.x, look.y, h * 0.35, h * 0.35);
+  pop();
+}
+
+// 거미에 붙는 추적 표시
+function drawTracker(watched) {
+  if (watched < 0.08) return;
+  let p = spider.position;
+  let a = constrain(map(watched, 0.08, CAPTURE_LEVEL, 0, 200), 0, 200);
+  let s = spider.wrapRadius() + 16;
+  let k = 6;
+  stroke(110, 230, 170, a);
+  strokeWeight(1);
+  for (let sx of [-1, 1]) {
+    for (let sy of [-1, 1]) {
+      let x = p.x + sx * s;
+      let y = p.y + sy * s;
+      line(x, y, x - sx * k, y);
+      line(x, y, x, y - sy * k);
+    }
+  }
+  noStroke();
+  fill(110, 230, 170, a);
+  textSize(9);
+  textAlign(LEFT, CENTER);
+  text(`subject_01  x:${floor(p.x)} y:${floor(p.y)}`, p.x + s + 4, p.y - s);
+  textAlign(CENTER, CENTER);
+}
+
+function addLog(msg) {
+  logs.push(msg);
+  if (logs.length > 7) logs.shift();
+}
+
+// 거미의 행동과 취향이 로그로 쌓인다
+function writeLogs() {
+  if (frameCount % 25 !== 0) return;
+  let p = spider.position;
+  if (spider.state === "walking" && spider.body.velocity.mag() > 0.4) {
+    addLog(
+      random([
+        `track(x=${floor(p.x)}, y=${floor(p.y)})`,
+        `dwell += ${nf(random(0.2, 3), 1, 2)}s`,
+        `interest["${random(INTERESTS)}"]++`,
+        "profile.update()",
+        "predict(next_move)",
+        "suggest(next) // you chose this",
+      ])
+    );
+  } else if (spider.state === "caught" && spider.struggleLevel > 0.3) {
+    addLog(random(["engagement++", `feed.push("${random(TOKENS)}")`, "retain(user)", "notify(user)"]));
+  }
+}
+
+function drawLogs() {
+  noStroke();
+  textSize(10);
+  textAlign(RIGHT, BOTTOM);
+  for (let i = 0; i < logs.length; i++) {
+    let age = logs.length - 1 - i;
+    fill(110, 230, 170, 200 - age * 26);
+    text("> " + logs[i], width - 12, height - 12 - age * 14);
+  }
+  textAlign(CENTER, CENTER);
+}
+
+function drawHUD(watched) {
   noStroke();
   textAlign(LEFT, TOP);
   textSize(11);
   fill(110, 230, 170, 160);
-  text(
-    `> struggle ${nf(spider.struggleLevel, 1, 2)}   wrapped ${spider.wrapped}   freedom ${floor(spider.freedom() * 100)}%`,
-    12, 12
-  );
+  text(`> freedom ${floor(spider.freedom() * 100)}%   watched ${floor(watched * 100)}%   wrapped ${spider.wrapped}`, 12, 12);
+  if (!sound.started) {
+    fill(225, 215, 200, 120);
+    text("click to enable sound", 12, 30);
+  }
   textAlign(CENTER, CENTER);
   if (spider.state === "caught" && spider.freedom() < 0.08) {
     textSize(13);
     fill(190, 255, 215, 200);
-    text("// user.status = 'retained';", width / 2, height - 24);
-  }
-  if (spider.state === "gone") {
-    fill(110, 230, 170, 160);
-    text("// SPACE: 새 거미 떨어뜨리기", width / 2, height - 24);
+    text("// user.status = 'retained';", width / 2, 40);
   }
 }
 
+function mousePressed() {
+  sound.start();
+}
+
 function keyPressed() {
-  if (key === " ") {
-    dropSpider(mouseX);
-    return false;
-  } else if (key === "w" || key === "W") {
+  sound.start();
+  if (key === "w" || key === "W") {
     windOn = !windOn;
   } else if (key === "r" || key === "R") {
     resetScene();
+  } else if (key === "m" || key === "M") {
+    sound.toggleMute();
   }
 }
