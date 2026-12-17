@@ -35,7 +35,7 @@ function setup() {
 function resetScene() {
   web = new Web(width / 2, height / 2 - 10, 260, 14, 10);
   data = new ParticleSystem(550);
-  spider = new Spider(width / 2, height / 2 - 10);
+  spider = new Spider(width / 2, height / 2 + 110); // 눈 아래에서 시작 (눈이 가려지지 않게)
   logs = [];
   lastWrapped = 0;
   escapes = 0;
@@ -116,27 +116,38 @@ function draw() {
   drawHUD(watched);
 }
 
-// 거미줄 중심의 눈: 감시가 커질수록 또렷해지고 거미를 따라본다
+// 거미줄 중심의 눈: 처음부터 지켜보고 있고, 감시가 커질수록 더 크고 밝아진다
 function drawWatcher(watched) {
-  if (watched < 0.05) return;
   let c = web.center.position;
-  let a = constrain(map(watched, 0.05, CAPTURE_LEVEL, 0, 255), 0, 255);
-  let w = 30 + watched * 40;
+  let t = constrain(watched / CAPTURE_LEVEL, 0, 1); // 0 → 1 (포획 직전)
+  let a = 170 + t * 85; // 처음부터 잘 보이게
+  let w = 48 + t * 30;
   let h = w * 0.45;
   push();
   translate(c.x, c.y);
+
+  // 눈 뒤 어두운 바탕: 밝은 거미줄 위에서도 또렷하게
+  noStroke();
+  fill(10, 12, 14, 220);
+  ellipse(0, 0, w * 1.25, h * 2.1);
+
+  // 눈꺼풀 (아몬드 모양)
   noFill();
   stroke(110, 230, 170, a);
-  strokeWeight(1.2);
+  strokeWeight(1.6 + t);
   bezier(-w / 2, 0, -w / 4, -h, w / 4, -h, w / 2, 0);
   bezier(-w / 2, 0, -w / 4, h, w / 4, h, w / 2, 0);
+
+  // 눈동자: 거미를 따라봄
   let look = p5.Vector.sub(spider.position, c);
   look.setMag(min(look.mag() * 0.1, w * 0.2));
   noStroke();
   fill(110, 230, 170, a);
   ellipse(look.x, look.y, h * 0.8, h * 0.8);
-  fill(10, 12, 14, a);
+  fill(10, 12, 14);
   ellipse(look.x, look.y, h * 0.35, h * 0.35);
+  fill(220, 255, 235, a);
+  ellipse(look.x - h * 0.12, look.y - h * 0.12, h * 0.12, h * 0.12); // 반짝임
   pop();
 }
 

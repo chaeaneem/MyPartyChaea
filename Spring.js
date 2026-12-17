@@ -31,8 +31,8 @@ class Spring {
     this.energy = max(this.energy * 0.94, constrain(shake * 0.6, 0, 1));
     this.lastStretch = stretch;
 
-    // 데이터가 될수록, 흔들릴수록 코드가 빨리 흐름
-    this.phase += 0.03 + this.data * 0.12 + this.energy * 0.6;
+    // 데이터가 될수록, 흔들릴수록 코드가 조금 빨리 흐름 (최대 속도 제한 → 포획 때도 너무 빨라지지 않게)
+    this.phase += min(0.03 + this.data * 0.05 + this.energy * 0.12, 0.09);
   }
 
   display() {
@@ -43,7 +43,7 @@ class Spring {
     if (n < 1) return;
 
     noStroke();
-    fill(110, 230, 170, 28 + this.data * 150 + this.energy * 150);
+    fill(110, 230, 170, 50 + this.data * 150 + this.energy * 150); // 처음부터 살짝 더 잘 보이게
 
     // 글자들이 실을 따라 미끄러지듯 이동 (글자도 함께 따라감)
     let base = floor(this.phase);

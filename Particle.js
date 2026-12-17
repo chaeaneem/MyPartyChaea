@@ -1,4 +1,4 @@
-// 데이터 토큰. 거미에게 끌려가 나선으로 돌다가, 닿으면 몸에 감김(고치)
+// 데이터 토큰 하나. 거미에게 끌려가며 소용돌이치고, 닿으면 몸에 감긴다(고치).
 class Particle {
   constructor(position, glyph) {
     this.position = position.copy();
@@ -19,7 +19,7 @@ class Particle {
     this.acceleration.add(p5.Vector.div(force, this.mass));
   }
 
-  // 끌어당김(중심 방향) + 접선 방향 힘 = 나선을 그리며 감김
+  // 끌어당기는 힘(중심 방향) + 접선 방향 힘 = 나선을 그리며 감김
   attract(spider) {
     if (this.stuck || this.released) return;
     let dir = p5.Vector.sub(spider.position, this.position);
@@ -38,10 +38,11 @@ class Particle {
 
   update(spider) {
     if (this.stuck) {
+      // 거미에 붙어 함께 움직이며 천천히 회전
       this.offset.rotate(0.004 * this.spin);
       this.position = p5.Vector.add(spider.position, this.offset);
 
-      // [개념 스위치] 가만히 있으면 고치가 조금씩 풀림
+      // [개념 스위치] 가만히 있으면 고치가 조금씩 풀린다
       if (LOOSEN_WHEN_STILL && spider.idleFrames > 120 && random() < 0.003) {
         this.stuck = false;
         this.released = true;
@@ -67,9 +68,10 @@ class Particle {
   }
 
   isDead() {
-    if (this.lifespan < 0) return true;
-    if (this.stuck) return false;
-    let p = this.position;
-    return p.x < -50 || p.x > width + 50 || p.y < -50 || p.y > height + 50;
+    return (
+      this.lifespan < 0 ||
+      (!this.stuck &&
+        (this.position.x < -50 || this.position.x > width + 50 || this.position.y < -50 || this.position.y > height + 50))
+    );
   }
 }
